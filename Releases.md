@@ -1,3 +1,11 @@
+# 0.2.1
+
+- Cache Lua modules as they are used so later starts can load compiled code. Outdated or unreadable caches are rebuilt automatically.
+
+For manual updates, remove old .luac files before copying the new scripts.
+
+***
+
 # 0.2.0
 
 Adds **Rock**: hold a switch and the throttle pulses forward and reverse to rock a car off its roof.

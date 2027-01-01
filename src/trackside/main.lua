@@ -13,13 +13,26 @@
     - System tool "Trackside": Check setup (Aid Test) and all settings
 ]]
 
+-- Keep loadfile private to this script and its modules.
+local loadfile, compileNext = loadfile, function() end
+if system.compile and os.stat then
+  loadfile, compileNext = assert(loadfile("bytecode.lua"))("SCRIPTS:/trackside/")
+end
+local function withCompiler(wakeup)
+  if not wakeup then return end
+  return function(...)
+    compileNext()
+    return wakeup(...)
+  end
+end
+
 local BASE = "SCRIPTS:/trackside/"
 local bootAt = os.clock()
 
 -- One shared table for every part of the suite (Ethos runs all scripts in one Lua state).
 trackside = trackside or {}
 trackside.BASE = BASE
-trackside.VERSION = "0.2.0"
+trackside.VERSION = "0.2.1"
 -- Build name, stamped by bin/package/build_package.py (e.g. 0.1.0, commit-abc1234).
 trackside.BUILD = "dev"
 
@@ -156,7 +169,7 @@ local toolDef = {
     name = "Trackside",
     icon = lcd.loadMask(BASE .. "tool/gfx/icon.png"),
     create = function() return tool().create() end,
-    wakeup = function(state) tool().wakeup(state) end,
+    wakeup = function(state) compileNext() tool().wakeup(state) end,
     event = function(state, category, value, x, y) return tool().event(state, category, value) end,
     close = function(state) tool().close(state) end,
 }
@@ -166,7 +179,9 @@ local function init()
     system.registerSource(aidSource("tsDrv", "Throttle Aid", "drive", 0, MIX_SCALE))
     system.registerSource(aidSource("tsStr", "Steer Aid", "strmul", 0, MIX_SCALE))
     system.registerSource(aidSource("tsRck", "Rock", "rock", -MIX_SCALE, 0))
-    system.registerWidget(load("widget/home.lua"))
+    local home = load("widget/home.lua")
+    home.wakeup = withCompiler(home.wakeup)
+    system.registerWidget(home)
     -- The handle lets the dashboard open the tool (system.openPage, Ethos 26.1+).
     trackside.toolHandle = system.registerSystemTool(toolDef)
     print(string.format("[trackside] boot %.3fs, RAM %d KB", os.clock() - bootAt, math.floor(collectgarbage("count"))))
